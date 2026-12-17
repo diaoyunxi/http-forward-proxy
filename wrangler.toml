@@ -2,6 +2,7 @@
 name = "http-forward-proxy"
 main = "src/index.js"
 compatibility_date = "2026-01-01"
+workers_dev = true
 
 # 将 docs 下的 Markdown 作为文本模块导入，使 Worker 能直接对外暴露使用文档
 [[rules]]
