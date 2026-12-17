@@ -62,29 +62,44 @@ jobs:
           npx --yes wrangler@3.114.1 deploy >> "$R" 2>&1 || { log "FATAL: wrangler deploy 失败"; exit 1; }
           log "deploy=ok"
 
-          # 幂等绑定 custom domain（Cloudflare 会自动创建对应 DNS 记录）
-          domains="$(cf "$api/accounts/$aid/workers/domains")"
-          echo "$domains" | jq -e '.success == true' >/dev/null || { log "FATAL: 无法读取 custom domains: $domains"; exit 1; }
-          existing="$(echo "$domains" | jq -r --arg h "$HOST" '.result[] | select(.hostname == $h) | .id' | head -n1)"
-          if [ -n "$existing" ]; then
-            resp="$(cf -X PUT -d "{\"hostname\":\"$HOST\",\"service\":\"$SCRIPT\",\"environment\":\"production\",\"zone_id\":\"$zid\"}" \
-              "$api/accounts/$aid/workers/domains/$existing")"
-            log "update_existing domain_id=$existing"
-          else
-            resp="$(cf -X POST -d "{\"hostname\":\"$HOST\",\"service\":\"$SCRIPT\",\"environment\":\"production\",\"zone_id\":\"$zid\"}" \
-              "$api/accounts/$aid/workers/domains")"
-            log "create_new"
-          fi
-          echo "$resp" | jq -e '.success == true' >/dev/null || { log "FATAL: custom domain 绑定失败: $resp"; exit 1; }
-          log "bind_response=$(echo "$resp" | jq -c '.result | {id,hostname,service,environment,zone_name}')"
-
-          # 校验绑定结果
-          final="$(cf "$api/accounts/$aid/workers/domains")"
-          echo "$final" | jq -e --arg h "$HOST" --arg s "$SCRIPT" \
-            '.success == true and (.result[] | select(.hostname == $h and .service == $s))' >/dev/null \
-            || { log "FATAL: 绑定后校验失败: $final"; exit 1; }
+          # 1) 确保子域有橙云代理的 DNS 记录（占位 A 记录，流量由 Worker route 接管）
           dns="$(cf "$api/zones/$zid/dns_records?name=$HOST")"
-          log "dns_records=$(echo "$dns" | jq -c '[.result[]? | {type,name,content,proxied}]')"
+          echo "$dns" | jq -e '.success == true' >/dev/null || { log "FATAL: 无法读取 DNS 记录: $dns"; exit 1; }
+          if [ "$(echo "$dns" | jq -r '.result | length')" = "0" ]; then
+            created="$(cf -X POST -d "{\"type\":\"A\",\"name\":\"$HOST\",\"content\":\"192.0.2.1\",\"ttl\":1,\"proxied\":true,\"comment\":\"Worker route placeholder\"}" \
+              "$api/zones/$zid/dns_records")"
+            echo "$created" | jq -e '.success == true' >/dev/null || { log "FATAL: DNS 记录创建失败: $created"; exit 1; }
+            log "dns=created"
+          else
+            rid="$(echo "$dns" | jq -r '.result[0].id')"
+            cf -X PATCH -d '{"proxied":true}' "$api/zones/$zid/dns_records/$rid" >> "$R" || true
+            log "dns=existing_proxied"
+          fi
+
+          # 2) 幂等创建 / 更新 zone 级 Worker route（Global API Key 可用的传统端点）
+          pattern="$HOST/*"
+          routes="$(cf "$api/zones/$zid/workers/routes")"
+          echo "$routes" | jq -e '.success == true' >/dev/null || { log "FATAL: 无法读取 routes: $routes"; exit 1; }
+          existing="$(echo "$routes" | jq -r --arg p "$pattern" '.result[] | select(.pattern == $p) | .id' | head -n1)"
+          if [ -n "$existing" ]; then
+            resp="$(cf -X PUT -d "{\"pattern\":\"$pattern\",\"script\":\"$SCRIPT\"}" \
+              "$api/zones/$zid/workers/routes/$existing")"
+            log "route=update_existing id=$existing"
+          else
+            resp="$(cf -X POST -d "{\"pattern\":\"$pattern\",\"script\":\"$SCRIPT\"}" \
+              "$api/zones/$zid/workers/routes")"
+            log "route=create_new"
+          fi
+          echo "$resp" | jq -e '.success == true' >/dev/null || { log "FATAL: route 绑定失败: $resp"; exit 1; }
+          log "bind_response=$(echo "$resp" | jq -c '.result | {id,pattern,script}')"
+
+          # 3) 校验绑定结果
+          final="$(cf "$api/zones/$zid/workers/routes")"
+          echo "$final" | jq -e --arg p "$pattern" --arg s "$SCRIPT" \
+            '.success == true and (.result[] | select(.pattern == $p and .script == $s))' >/dev/null \
+            || { log "FATAL: 绑定后校验失败: $final"; exit 1; }
+          dns2="$(cf "$api/zones/$zid/dns_records?name=$HOST")"
+          log "dns_records=$(echo "$dns2" | jq -c '[.result[]? | {type,name,content,proxied}]')"
 
           # 尝试从 runner 侧访问新域名（DNS 生效可能有延迟，做有限重试）
           code="000"
