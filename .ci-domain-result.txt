@@ -15,12 +15,16 @@ npm warn deprecated sourcemap-codec@1.4.8: Please use @jridgewell/sourcemap-code
 
 Total Upload: 34.83 KiB / gzip: 13.04 KiB
 No bindings found.
-Uploaded http-forward-proxy (2.28 sec)
-Deployed http-forward-proxy triggers (0.71 sec)
+Uploaded http-forward-proxy (2.27 sec)
+Deployed http-forward-proxy triggers (0.25 sec)
   https://http-forward-proxy.diaoyunxi3878.workers.dev
-Current Version ID: 3c4ea74d-93ec-4310-aec2-442b4224ff3d
+Current Version ID: 17498d1e-1ae3-4088-8a0f-566afe7d29f2
 
 Cloudflare collects anonymous telemetry about your usage of Wrangler. Learn more at https://github.com/cloudflare/workers-sdk/tree/main/packages/wrangler/telemetry.md
 deploy=ok
-create_new
-FATAL: custom domain 绑定失败: {"success":false,"errors":[{"code":10405,"message":"Method not allowed for this authentication scheme"}],"messages":[],"result":null}
+dns=created
+route=create_new
+bind_response={"id":"18e6f990bb184b76a9eece2bcdfcd2b1","pattern":"get-proxy.my-website.ccwu.cc/*","script":"http-forward-proxy"}
+dns_records=[{"type":"A","name":"get-proxy.my-website.ccwu.cc","content":"192.0.2.1","proxied":true}]
+probe_status=200
+URL=https://get-proxy.my-website.ccwu.cc/usage
