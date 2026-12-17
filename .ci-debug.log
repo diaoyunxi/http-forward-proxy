@@ -1,0 +1,35 @@
+npm warn deprecated rollup-plugin-inject@3.0.2: This package has been deprecated and is no longer maintained. Please use @rollup/plugin-inject.
+npm warn deprecated sourcemap-codec@1.4.8: Please use @jridgewell/sourcemap-codec instead
+
+ ⛅️ wrangler 3.114.1 (update available 4.175.0)
+-----------------------------------------------
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mThe version of Wrangler you are using is now out-of-date.[0m
+
+  Please update to the latest version to prevent critical errors.
+  Run `npm install --save-dev wrangler@4` to update to the latest version.
+  After installation, run Wrangler with `npx wrangler`.
+
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mThe module rule {"type":"Text","globs":["docs/*.md"]} does not have a fallback, the following rules will be ignored:[0m
+
+   {"type":"Text","globs":["**/*.txt","**/*.html"]} (DEFAULT)
+  
+  Add `fallthrough = true` to rule to allow next rule to be used or `fallthrough = false` to silence this warning
+
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mBuild failed with 1 error:[0m
+
+  [31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mNo loader is configured for ".md" files: docs/USAGE.md[0m
+  
+      src/index.js:17:26:
+  [37m      17 │ import usageDocument from [32m'../docs/USAGE.md'[37m;
+           ╵                           [32m~~~~~~~~~~~~~~~~~~[0m
+  
+  
+
+
+
+Cloudflare collects anonymous telemetry about your usage of Wrangler. Learn more at https://github.com/cloudflare/workers-sdk/tree/main/packages/wrangler/telemetry.md
+🪵  Logs were written to "/home/runner/.config/.wrangler/logs/wrangler-2026-12-17_16-57-22_191.log"
