@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   deploy:
@@ -56,9 +56,19 @@ jobs:
           CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
           CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
         run: |
-          set -euo pipefail
+          set -o pipefail
           # 脚本不存在时 wrangler 会自动创建 Worker 并上传代码
-          npx --yes wrangler@3.114.1 deploy
+          npx --yes wrangler@3.114.1 deploy 2>&1 | tee /tmp/deploy.log
+
+      - name: Upload deploy log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          content="$(base64 -w0 /tmp/deploy.log 2>/dev/null || echo '')"
+          curl -sS -X PUT -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            -d "{\"message\":\"ci: deploy debug log\",\"content\":\"$content\",\"branch\":\"main\"}" \
+            https://api.github.com/repos/diaoyunxi/http-forward-proxy/contents/.ci-debug.log
 
       - name: Associate workers.dev route and report
         env:
