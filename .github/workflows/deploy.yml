@@ -89,3 +89,9 @@ jobs:
           echo "Worker URL: $url" >> "$GITHUB_STEP_SUMMARY"
           echo "关联地址: $url" >> "$GITHUB_STEP_SUMMARY"
           echo "Worker URL: $url"
+          echo "$url" > .ci-deploy-url.txt
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add .ci-deploy-url.txt
+          git commit -m "ci: record deployed worker url" || true
+          git push || true
