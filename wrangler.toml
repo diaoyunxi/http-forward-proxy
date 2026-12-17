@@ -7,4 +7,5 @@ workers_dev = true
 # 将 docs 下的 Markdown 作为文本模块导入，使 Worker 能直接对外暴露使用文档
 [[rules]]
 type = "Text"
-globs = ["docs/*.md"]
+globs = ["**/*.md"]
+fallthrough = false
