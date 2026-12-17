@@ -1,0 +1,26 @@
+account_id=2b49c0f3e5a4acff61bf75e558eee8e0
+zone=my-website.ccwu.cc zone_id=bf22aaef967aa652839b53a83ecda11e
+npm warn deprecated rollup-plugin-inject@3.0.2: This package has been deprecated and is no longer maintained. Please use @rollup/plugin-inject.
+npm warn deprecated sourcemap-codec@1.4.8: Please use @jridgewell/sourcemap-codec instead
+
+ ⛅️ wrangler 3.114.1 (update available 4.175.0)
+-----------------------------------------------
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mThe version of Wrangler you are using is now out-of-date.[0m
+
+  Please update to the latest version to prevent critical errors.
+  Run `npm install --save-dev wrangler@4` to update to the latest version.
+  After installation, run Wrangler with `npx wrangler`.
+
+
+Total Upload: 34.83 KiB / gzip: 13.04 KiB
+No bindings found.
+Uploaded http-forward-proxy (2.28 sec)
+Deployed http-forward-proxy triggers (0.71 sec)
+  https://http-forward-proxy.diaoyunxi3878.workers.dev
+Current Version ID: 3c4ea74d-93ec-4310-aec2-442b4224ff3d
+
+Cloudflare collects anonymous telemetry about your usage of Wrangler. Learn more at https://github.com/cloudflare/workers-sdk/tree/main/packages/wrangler/telemetry.md
+deploy=ok
+create_new
+FATAL: custom domain 绑定失败: {"success":false,"errors":[{"code":10405,"message":"Method not allowed for this authentication scheme"}],"messages":[],"result":null}
