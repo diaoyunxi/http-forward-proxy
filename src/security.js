@@ -60,12 +60,13 @@ function normalizeNumericIp(host) {
  * 还原 ::ffff: 前缀的 IPv4 映射型 IPv6 地址。
  * WHATWG URL 会把 [::ffff:127.0.0.1] 规范化成 [::ffff:7f00:1]（末 32 位以十六进制组书写），
  * 因此只剥离前缀并不足以让后续的点分十进制规则生效；此处把末两组还原成 a.b.c.d。
- * 也兼容 ::ffff:0:7f00:1 这类带中间组的写法。
+ * 仅当末两组紧跟 ::ffff: 前缀（即真正的 /96 映射地址）才提取；像
+ * ::ffff:0:7f00:1 这种多了一组的写法并非 IPv4 映射地址，不能把末两组当内网 IPv4。
  */
 function normalizeMappedIpv4(host) {
   const rest = host.slice('::ffff:'.length);
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(rest)) return rest;
-  const groups = /(?:^|:)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(rest);
+  const groups = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(rest);
   if (!groups) return null;
   const hi = parseInt(groups[1], 16);
   const lo = parseInt(groups[2], 16);
