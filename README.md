@@ -9,6 +9,8 @@
 ```
 wrangler.toml         Wrangler 配置（名称、入口、兼容日期、Markdown 文本模块规则）
 src/index.js           Worker 主逻辑（配置区集中在文件顶部）
+src/security.js        主机名归一化与内网地址判定
+tests/                 安全校验回归测试
 docs/USAGE.md         面向接入方的完整接口文档
 README.md             面向开发者的项目说明（本文件）
 ```
@@ -21,6 +23,7 @@ README.md             面向开发者的项目说明（本文件）
 npx wrangler dev        # 本地调试，默认 http://127.0.0.1:8787
 npx wrangler deploy     # 发布到 Cloudflare Workers
 npx wrangler tail       # 查看实时调用日志
+node --test tests/*.test.mjs   # 运行安全校验回归测试（仅依赖 Node.js 内置测试运行器）
 ```
 
 部署后把 `docs/USAGE.md` 中的示例域名替换为实际的 `*.workers.dev` 地址或自定义域名即可交付给接入方。
