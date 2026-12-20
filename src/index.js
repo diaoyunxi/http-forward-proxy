@@ -206,21 +206,21 @@ async function handleProxy(request) {
     forwardHeaders.set('Authorization', `Basic ${basicAuth}`);
   }
 
-  // 10) 发起请求：单次 AbortController 覆盖整个重定向链
+  // 10) 发起请求：单次 AbortController 覆盖整个重定向链与响应体读取
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
+  const releaseTimer = () => clearTimeout(timer);
   let upstream;
   try {
     upstream = await fetchWithGuardedRedirects(
       target, method, body, forwardHeaders, controller.signal
     );
   } catch (err) {
+    releaseTimer();
     if (controller.signal.aborted) {
       return jsonError(504, 'UPSTREAM_TIMEOUT', '目标服务器响应超时', `超时阈值：${timeout}ms`);
     }
     return jsonError(502, 'UPSTREAM_FETCH_FAILED', '无法连接目标服务器或目标响应异常', describe(err));
-  } finally {
-    clearTimeout(timer);
   }
 
   // 11) 透传响应：状态码、状态文本、响应体、响应头
@@ -235,10 +235,60 @@ async function handleProxy(request) {
     responseHeaders.set(name, value);
   }
 
-  return new Response(method === 'HEAD' ? null : upstream.body, {
+  return new Response(wrapBodyWithTimeout(method === 'HEAD' ? null : upstream.body, controller, releaseTimer), {
     status: upstream.status,
     statusText: upstream.statusText || undefined,
     headers: responseHeaders,
+  });
+}
+
+/**
+ * 把超时定时器的生命周期延续到上游响应体读完或被取消。
+ * fetch resolve 只代表拿到响应头，停滞的响应体同样需要超时保护；
+ * 定时器触发时 abort 底层请求并以错误结束包装流，避免调用方永久挂起。
+ */
+function wrapBodyWithTimeout(body, controller, releaseTimer) {
+  if (!body) {
+    releaseTimer();
+    return null;
+  }
+  const reader = body.getReader();
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    releaseTimer();
+  };
+  let streamController = null;
+  controller.signal.addEventListener('abort', () => {
+    finish();
+    try {
+      if (streamController) streamController.error(new Error('上游响应超时'));
+    } catch {
+      // 流已结束，忽略重复 error
+    }
+  }, { once: true });
+  return new ReadableStream({
+    start(ctrl) { streamController = ctrl; },
+    async pull(ctrl) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          finish();
+          ctrl.close();
+        } else {
+          ctrl.enqueue(value);
+        }
+      } catch (err) {
+        finish();
+        try { ctrl.error(err); } catch { /* 流已结束 */ }
+      }
+    },
+    cancel(reason) {
+      finish();
+      controller.abort();
+      return reader.cancel(reason);
+    },
   });
 }
 
