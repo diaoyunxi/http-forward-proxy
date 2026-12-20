@@ -7,7 +7,9 @@
  * 内网 / 保留地址屏蔽（SSRF 防护），覆盖：
  * localhost、127.0.0.0/8、0.0.0.0、::1、192.168.0.0/16、10.0.0.0/8、
  * 172.16.0.0 ~ 172.31.255.255、.local 与 .internal 结尾的域名。
- * 额外增强：169.254 链路本地、:: 未指定地址、IPv4 映射型 IPv6、十进制/十六进制整数型 IP。
+ * 额外增强：169.254 链路本地、100.64/10 运营商级 NAT、IETF 保留/文档段、
+ * 组播与 240/4 保留段、IPv6 文档段 2001:db8::/32、:: 未指定地址、
+ * IPv4 映射型 IPv6、十进制/十六进制整数型 IP。
  */
 export function isPrivateHost(hostname) {
   let host = normalizeHost(hostname);
@@ -27,15 +29,26 @@ export function isPrivateHost(hostname) {
 
   const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if ([a, b, Number(ipv4[3]), Number(ipv4[4])].some((n) => n > 255)) return true;
+    const [a, b, c, d] = [Number(ipv4[1]), Number(ipv4[2]), Number(ipv4[3]), Number(ipv4[4])];
+    if ([a, b, c, d].some((n) => n > 255)) return true;
     if (a === 127 || a === 10 || a === 0) return true;
     if (a === 192 && b === 168) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 169 && b === 254) return true;
+    // 运营商级 NAT 共享地址 100.64.0.0/10（RFC 6598）
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    // IETF 协议专用/文档/基准测试保留段
+    if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;   // 192.0.0.0/24、192.0.2.0/24
+    if (a === 198 && (b === 18 || b === 19)) return true;             // 198.18.0.0/15
+    if (a === 198 && b === 51 && c === 100) return true;              // 198.51.100.0/24
+    if (a === 203 && b === 0 && c === 113) return true;               // 203.0.113.0/24
+    // 组播 224.0.0.0/4 与保留 240.0.0.0/4（含 255.255.255.255）
+    if (a >= 224) return true;
   }
   // IPv6 唯一本地地址 fc00::/7 与链路本地 fe80::/10
   if (/^(fc|fd|fe[89ab])[0-9a-f]*:/i.test(host)) return true;
+  // IPv6 文档保留地址 2001:db8::/32
+  if (/^2001:db8:/i.test(host)) return true;
   return false;
 }
 
