@@ -63,6 +63,7 @@ const CORS_HEADERS = {
 
 const HOP_SET = new Set(CONFIG.HOP_BY_HOP_HEADERS);
 const KNOWN_SET = new Set(CONFIG.KNOWN_PARAMS);
+const CORS_NAME_SET = new Set(Object.keys(CORS_HEADERS).map((name) => name.toLowerCase()));
 
 // ============================ Worker 入口 ============================
 
@@ -226,10 +227,14 @@ async function handleProxy(request) {
   // 11) 透传响应：状态码、状态文本、响应体、响应头
   const responseHeaders = new Headers();
   for (const [name, value] of upstream.headers.entries()) {
-    if (HOP_SET.has(name.toLowerCase())) continue;
+    const lower = name.toLowerCase();
+    if (HOP_SET.has(lower)) continue;
     // Workers 运行时会解压并重新计算长度，透传原始值会与真实 body 不一致
-    if (name.toLowerCase() === 'content-length' || name.toLowerCase() === 'content-encoding') continue;
-    responseHeaders.set(name, value);
+    if (lower === 'content-length' || lower === 'content-encoding') continue;
+    // 统一附加的跨域头不能与目标返回的跨域头叠加成多值（浏览器会拒绝）
+    if (CORS_NAME_SET.has(lower)) continue;
+    // append 而非 set：上游可能返回多个 Set-Cookie，set 只会留下最后一个
+    responseHeaders.append(name, value);
   }
   for (const [name, value] of Object.entries(CORS_HEADERS)) {
     responseHeaders.set(name, value);
