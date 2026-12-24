@@ -226,10 +226,17 @@ async function handleProxy(request) {
   // 11) 透传响应：状态码、状态文本、响应体、响应头
   const responseHeaders = new Headers();
   for (const [name, value] of upstream.headers.entries()) {
-    if (HOP_SET.has(name.toLowerCase())) continue;
+    const lowerName = name.toLowerCase();
+    if (HOP_SET.has(lowerName)) continue;
     // Workers 运行时会解压并重新计算长度，透传原始值会与真实 body 不一致
-    if (name.toLowerCase() === 'content-length' || name.toLowerCase() === 'content-encoding') continue;
-    responseHeaders.set(name, value);
+    if (lowerName === 'content-length' || lowerName === 'content-encoding') continue;
+    // set-cookie 允许出现多次（Fetch 标准中 entries() 会逐条给出），
+    // 用 set 会让后面的值覆盖前面的值，导致会话 cookie 丢失
+    if (lowerName === 'set-cookie') {
+      responseHeaders.append(name, value);
+    } else {
+      responseHeaders.set(name, value);
+    }
   }
   for (const [name, value] of Object.entries(CORS_HEADERS)) {
     responseHeaders.set(name, value);
