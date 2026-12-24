@@ -26,6 +26,10 @@ export function isPrivateHost(hostname) {
   if (host === '::' || host === '::1') return true;
   // IPv4 映射型 IPv6 还原成点分十进制后交给下面的 IPv4 规则继续判断
   if (host.startsWith('::ffff:')) host = normalizeMappedIpv4(host) || host;
+  // IPv4 兼容型 IPv6（::a.b.c.d）同样承载一个 IPv4 地址，一并还原判断
+  if (host.startsWith('::') && !host.startsWith('::ffff:')) {
+    host = normalizeCompatibleIpv4(host) || host;
+  }
 
   const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (ipv4) {
@@ -45,8 +49,9 @@ export function isPrivateHost(hostname) {
     // 组播 224.0.0.0/4 与保留 240.0.0.0/4（含 255.255.255.255）
     if (a >= 224) return true;
   }
-  // IPv6 唯一本地地址 fc00::/7 与链路本地 fe80::/10
-  if (/^(fc|fd|fe[89ab])[0-9a-f]*:/i.test(host)) return true;
+  // IPv6 唯一本地地址 fc00::/7，以及 fe80::/10 链路本地与 fec0::/10 站点本地保留段
+  // （fe[89a-f] 覆盖 fe80:: ~ feff::，均不属于 2000::/3 公网单播范围）
+  if (/^(fc|fd|fe[89a-f])[0-9a-f]*:/i.test(host)) return true;
   // IPv6 文档保留地址 2001:db8::/32
   if (/^2001:db8:/i.test(host)) return true;
   return false;
@@ -80,6 +85,19 @@ function normalizeMappedIpv4(host) {
   const rest = host.slice('::ffff:'.length);
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(rest)) return rest;
   const groups = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(rest);
+  if (!groups) return null;
+  const hi = parseInt(groups[1], 16);
+  const lo = parseInt(groups[2], 16);
+  return [hi >> 8, hi & 255, lo >> 8, lo & 255].join('.');
+}
+
+/**
+ * 还原 IPv4 兼容型 IPv6：WHATWG URL 会把 [::127.0.0.1] 规范化成 [::7f00:1]，
+ * 其末 32 位仍是 IPv4 地址，需要交给下面的点分十进制规则判断。
+ * 只接受 `::` 后紧跟两组的写法；::1、::、多组地址（如 ::ffff:0:7f00:1）不受影响。
+ */
+function normalizeCompatibleIpv4(host) {
+  const groups = /^::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(host);
   if (!groups) return null;
   const hi = parseInt(groups[1], 16);
   const lo = parseInt(groups[2], 16);
