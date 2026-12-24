@@ -415,7 +415,6 @@ async function fetchWithGuardedRedirects(startUrl, startMethod, startBody, start
   let method = startMethod;
   let body = startBody;
   const headers = new Headers(startHeaders);
-  const originalOrigin = startUrl.origin;
 
   for (let hop = 0; hop <= CONFIG.MAX_REDIRECTS; hop++) {
     // 每跳重新校验（此处只做校验，不改动已组装好的凭据头）
@@ -443,7 +442,7 @@ async function fetchWithGuardedRedirects(startUrl, startMethod, startBody, start
       throw new Error('目标返回了非法的 Location 头');
     }
     assertSafeTarget(next);
-    applyRedirectAuth(next, originalOrigin, headers);
+    applyRedirectAuth(next, current.origin, headers);
 
     // 301/302/303 改为 GET 并丢弃 body；307/308 保留原方法与请求体
     if ([301, 302, 303].includes(response.status) && method !== 'HEAD') {
@@ -469,11 +468,13 @@ function assertSafeTarget(url) {
   }
 }
 
-// 内嵌在重定向地址中的凭据同样提取为 Basic 头并净化；跨源跳转清理旧凭据
-function applyRedirectAuth(url, originalOrigin, headers) {
+// 内嵌在重定向地址中的凭据同样提取为 Basic 头并净化；
+// 与"当前这一跳"比较来源，而不是与整条链的起始来源比较，否则中途跨源后
+// 再跳回起始域名时，上一跳设置的 Authorization 不会被清理。
+function applyRedirectAuth(url, currentOrigin, headers) {
   const basicAuth = extractBasicAuth(url);
   if (basicAuth) headers.set('Authorization', `Basic ${basicAuth}`);
-  else if (url.origin !== originalOrigin) headers.delete('Authorization');
+  else if (url.origin !== currentOrigin) headers.delete('Authorization');
 }
 
 function isRedirect(status) {
